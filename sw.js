@@ -1,4 +1,4 @@
-const V='11';
+const V='12';
 const C='jeep-v'+V;
 const L=['./','index.html','manifest.json','logo.png','icon-192.png','icon-180.png','icon-512.png','icon-maskable-192.png','icon-maskable-512.png','https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.all(L.map(u=>c.add(u.startsWith('http')?u:new Request(u,{cache:'reload'})).catch(()=>{})))))});
@@ -7,4 +7,4 @@ self.addEventListener('message',e=>{if(e.data==='v'&&e.ports[0])e.ports[0].postM
 self.addEventListener('fetch',e=>{const r=e.request;
  const same=r.url.startsWith(self.location.origin);
  if(r.method!=='GET'||!(same||r.url.startsWith('https://www.gstatic.com/')))return;
- e.respondWith((same?fetch(r,{cache:'no-cache'}):fetch(r)).then(x=>{if(x.ok||x.type==='opaque'){const y=x.clone();caches.open(C).then(c=>c.put(r,y)).catch(()=>{})}return x}).catch(()=>caches.match(r)))});
+ e.respondWith((same?fetch(r,{cache:'no-cache'}):fetch(r)).then(x=>{if(x.ok||x.type==='opaque'){const y=x.clone();caches.open(C).then(c=>c.put(r,y)).catch(()=>{})}return x}).catch(()=>caches.match(r,{ignoreSearch:true})))});
