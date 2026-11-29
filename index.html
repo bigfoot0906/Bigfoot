@@ -56,6 +56,8 @@ input[type=date]{min-width:0;padding:13px 8px 13px 10px;font-size:16px}
 .tot{font-size:38px;font-weight:800;margin-top:6px}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--l);font-size:15.5px}
 .lk{color:var(--a);cursor:pointer}
+.ged{display:flex;gap:6px;margin:4px 0 2px}.ged button{margin:0;padding:8px 12px;font-size:14px;width:auto;flex:none}.ged button:nth-child(3){flex:1}
+.it .x.s{min-width:34px;min-height:40px;padding:4px 3px;font-size:16px}.nm{flex:1;min-width:0}
 #upd{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:6;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--hi);color:#1d1606;font-weight:700;padding:10px 12px 10px 16px;border-radius:16px;box-shadow:0 6px 18px #0006}
 #upd button{width:auto;margin:0;padding:10px 14px;background:#1d1606;color:#ffd9a0;box-shadow:none}
 #carnet{position:fixed;inset:0;z-index:20;background:#fff;color:#000;overflow:auto;padding:16px;font-size:14px}
@@ -190,21 +192,44 @@ ${e.af?`<label>Frais divers déjà saisis (€)</label><input id=af inputmode=de
  +listCard('Mes sorties','s',i=>`<b class=lk onclick="openS(${i.id})">${esc(i.name)} ›</b><small>${i.enc?'🟢 en cours · ':''}${fd(i.date)}${i.dist?' · '+nf(i.dist)+' km':''}${i.nuits?' · '+i.nuits+' nuit'+(i.nuits>1?'s':''):''}</small>${(c=>c.n||c.ot?`<small><b>${eur(c.tot)}</b> · carburant ${eur(c.fc)}${c.n?' ('+fx(c.l,0)+' L)':''}${c.ot?' · autres frais '+eur(c.ot):''}${i.dist&&c.tot?' · '+fx(c.tot/i.dist,2)+' €/km':''}</small>`:'')(sCost(i))}${i.notes?`<small>${esc(i.notes)}</small>`:''}${i.url?(/^https?:\/\//i.test(i.url)?`<small><a href="${esc(i.url)}" target=_blank rel=noopener>🗺 Roadbook</a></small>`:`<small>🗺 ${esc(i.url)}</small>`):''}`)}
 function addS(){const name=val('nm').trim();if(!name)return alert('Indiquez le lieu ou le nom de la sortie.');
  const i={id:ed?ed.id:Date.now(),t:'s',name,date:val('dt')||today(),dist:parseInt(val('ds'))||0,nuits:parseInt(val('nu'))||0,bud:n(val('bu'))||0,af:$('#af')?(n(val('af'))||0):(ed&&ed.af||0),enc:!!(ed&&ed.enc),fin:(ed&&ed.fin)||'',notes:val('nt').trim(),url:val('ur').trim(),ph:tmpPhoto||(ed&&ed.ph)||''};tmpPhoto='';ed=null;put(i)}
-function vChk(){const ca=db.items.filter(i=>i.t=='c'),c=mode=='we'?ca.filter(i=>!LONG.has(i.name)):ca,d=c.filter(i=>i.done).length,all=[...new Set([...CATS,...c.map(i=>i.cat)])].filter(g=>c.some(i=>i.cat==g));GL=all;
- const body=all.map((g,gi)=>{const l=c.filter(i=>i.cat==g).sort((a,b)=>a.id-b.id),dn=l.filter(i=>i.done).length,op=openG.has(g),vis=onlyTodo?l.filter(i=>!i.done):l;
-  return `<div class="gh${dn==l.length?' ok':''}" onclick="tg(${gi})"><span>${op?'▾':'▸'} ${esc(g)}</span><span>${dn} / ${l.length}</span></div>`+(op?vis.map(i=>`<div class=it><label class="ck${i.done?' done':''}"><input type=checkbox ${i.done?'checked':''} onchange="tick(${i.id},this.checked)"><span>${esc(i.name)}</span></label><button class=x onclick="del(${i.id})">✕</button></div>`).join('')||'<small style="padding:6px 12px">Tout est prêt ✔</small>':'')}).join('');
+let cedit=false,ced=0,lcat='';
+const ok=i=>i.ord!=null?i.ord:i.id;
+const grpOrder=present=>[...new Set([...(db.gord||[]),...CATS,...present])].filter(g=>present.includes(g));
+function vChk(){const ca=db.items.filter(i=>i.t=='c'),c=cedit?ca:(mode=='we'?ca.filter(i=>!LONG.has(i.name)):ca),d=c.filter(i=>i.done).length,present=[...new Set(ca.map(i=>i.cat))],all=grpOrder(present).filter(g=>c.some(i=>i.cat==g)),e=ced?ca.find(i=>i.id==ced):null;GL=all;
+ const body=all.map((g,gi)=>{const l=c.filter(i=>i.cat==g).sort((a,b)=>ok(a)-ok(b)),dn=l.filter(i=>i.done).length,op=openG.has(g),vis=onlyTodo&&!cedit?l.filter(i=>!i.done):l;
+  const head=`<div class="gh${dn==l.length&&!cedit?' ok':''}" onclick="tg(${gi})"><span>${op?'▾':'▸'} ${esc(g)}</span><span>${dn} / ${l.length}</span></div>`;
+  const bar=cedit?`<div class=ged><button class=g onclick="mvG(${gi},-1)" aria-label="Monter la sous-catégorie">▲</button><button class=g onclick="mvG(${gi},1)" aria-label="Descendre la sous-catégorie">▼</button><button class=g onclick="renG(${gi})">✎ Renommer</button><button class=g onclick="delG(${gi})" aria-label="Supprimer la sous-catégorie">✕</button></div>`:'';
+  const rows=op?(vis.map(i=>cedit?`<div class=it><span class=nm>${esc(i.name)}</span><div class=ac><button class="x s" onclick="editC(${i.id})" aria-label="Corriger">✎</button><button class="x s" onclick="mvC(${i.id},-1)" aria-label="Monter">▲</button><button class="x s" onclick="mvC(${i.id},1)" aria-label="Descendre">▼</button><button class="x s" onclick="del(${i.id})" aria-label="Supprimer">✕</button></div></div>`:`<div class=it><label class="ck${i.done?' done':''}"><input type=checkbox ${i.done?'checked':''} onchange="tick(${i.id},this.checked)"><span>${esc(i.name)}</span></label></div>`).join('')||'<small style="padding:6px 12px">Tout est prêt ✔</small>'):'';
+  return head+bar+rows}).join('');
+ const opts=grpOrder(present.length?present:CATS);
  return `<div class=card><b>Checklist de départ</b>${c.length?`<small>${d} / ${c.length} prêts</small><div class=pg><i style="width:${d/c.length*100}%"></i></div>`:"<small>Aucune liste pour l'instant.</small>"}
 ${ca.length?'':'<button onclick=defChk()>Charger la liste complète 4x4 / bivouac (Jeep JKU)</button>'}
-${ca.length?`<div class=seg><button class="${mode=='all'?'on':''}" onclick="mode='all';render()">Long voyage (tout)</button><button class="${mode=='we'?'on':''}" onclick="mode='we';render()">Week-end</button></div><div class=row><button class=g onclick="openG=new Set(GL);render()">Tout déplier</button><button class=g onclick="openG=new Set();render()">Tout replier</button></div><label class=ck><input type=checkbox ${onlyTodo?'checked':''} onchange="onlyTodo=this.checked;render()"><span>Masquer ce qui est déjà coché</span></label>`:''}
+${ca.length&&!cedit?`<div class=seg><button class="${mode=='all'?'on':''}" onclick="mode='all';render()">Long voyage (tout)</button><button class="${mode=='we'?'on':''}" onclick="mode='we';render()">Week-end</button></div><div class=row><button class=g onclick="openG=new Set(GL);render()">Tout déplier</button><button class=g onclick="openG=new Set();render()">Tout replier</button></div><label class=ck><input type=checkbox ${onlyTodo?'checked':''} onchange="onlyTodo=this.checked;render()"><span>Masquer ce qui est déjà coché</span></label>`:''}
+${ca.length?`<button class="${cedit?'':'g'}" onclick="cedit=!cedit;ced=0;render()">${cedit?'✔ Terminer les modifications':'✎ Modifier la liste (ordre, noms, catégories)'}</button>`:''}
+${cedit?'<small>Ouvrez une sous-catégorie pour déplacer, corriger ou supprimer ses éléments. Les flèches de la barre grise déplacent la sous-catégorie.</small>':''}
 ${body}
-${d?'<button class=g onclick=unchk()>Tout décocher (sortie terminée)</button>':''}
-${ca.length?'<button class=g onclick=fullChk()>Compléter avec la liste complète</button>':''}</div>
-<div class=card><b>Ajouter à la liste</b><input id=cn placeholder="Ex : corde, filtre à eau…"><select id=cc>${CATS.map(x=>`<option>${esc(x)}</option>`).join('')}</select><button onclick=addC()>Ajouter</button></div>`}
-function addC(){const name=val('cn').trim();if(!name)return alert("Indiquez l'élément à ajouter.");put({id:Date.now(),t:'c',name,cat:val('cc'),done:false})}
+${d&&!cedit?'<button class=g onclick=unchk()>Tout décocher (sortie terminée)</button>':''}
+${ca.length&&!cedit?'<button class=g onclick=fullChk()>Compléter avec la liste complète</button>':''}</div>
+<div class=card id=cfrm><b>${e?"Corriger l'élément":'Ajouter à la liste'}</b><input id=cn placeholder="Ex : corde, filtre à eau…" value="${esc(e?e.name:'')}">
+<label>Sous-catégorie</label><select id=cc>${opts.map(x=>`<option${(e?e.cat:lcat)==x?' selected':''}>${esc(x)}</option>`).join('')}</select>
+<input id=cg placeholder="…ou créer une nouvelle sous-catégorie (facultatif)">
+<button onclick=saveC()>${e?'Enregistrer':'Ajouter'}</button>${e?'<button class=g onclick="ced=0;render()">Annuler</button>':''}</div>`}
+function saveC(){const name=val('cn').trim();if(!name)return alert("Indiquez l'élément.");const cat=(val('cg').trim()||val('cc')).trim();if(!cat)return alert('Choisissez ou créez une sous-catégorie.');
+ lcat=cat;openG.add(cat);const e=ced?db.items.find(i=>i.id==ced):null;
+ if(e){if(e.cat!=cat)e.ord=Date.now();e.name=name;e.cat=cat;ced=0;put(e)}else{const id=Date.now();put({id,t:'c',name,cat,done:false,ord:id})}}
+function editC(id){ced=id;render();const f=$('#cfrm');f&&f.scrollIntoView({behavior:'smooth',block:'start'})}
+function mvC(id,dir){const it=db.items.find(x=>x.id==id);if(!it)return;const l=db.items.filter(i=>i.t=='c'&&i.cat==it.cat).sort((a,b)=>ok(a)-ok(b)),o=l[l.findIndex(x=>x.id==id)+dir];if(!o)return;const a=ok(it),b=ok(o);it.ord=b;o.ord=a;putMany([it,o])}
+function setGord(a){db.gord=a;save();col&&fs.collection('meta').doc('cfg').set({gord:a},{merge:true}).catch(()=>{})}
+function mvG(i,dir){const a=[...GL],j=i+dir;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];setGord(a);render()}
+function renG(i){const old=GL[i],r=prompt('Nouveau nom de la sous-catégorie :',old);if(r===null)return;const nv=r.trim();if(!nv||nv==old)return;if(GL.includes(nv))return alert('Une sous-catégorie porte déjà ce nom.');
+ setGord(GL.map(x=>x==old?nv:x));if(openG.delete(old))openG.add(nv);if(lcat==old)lcat=nv;
+ const l=db.items.filter(x=>x.t=='c'&&x.cat==old);l.forEach(x=>x.cat=nv);putMany(l)}
+function delG(i){const g=GL[i],l=db.items.filter(x=>x.t=='c'&&x.cat==g);if(!confirm(`Supprimer la sous-catégorie « ${g} » et ses ${l.length} élément${l.length>1?'s':''} ?`))return;
+ l.forEach(x=>col&&col.doc(String(x.id)).delete().catch(()=>{}));db.items=db.items.filter(x=>!(x.t=='c'&&x.cat==g));if(db.gord)setGord(db.gord.filter(x=>x!=g));openG.delete(g);save();render()}
 function tick(id,v){const i=db.items.find(x=>x.id==id);if(i){i.done=v;put(i)}}
 function unchk(){const a=db.items.filter(i=>i.t=='c'&&i.done);a.forEach(i=>i.done=false);putMany(a)}
 function defChk(){fullChk(true)}
-function fullChk(first){if(!first&&!confirm("Compléter avec la liste complète ?\n\nLes éléments manquants sont ajoutés et l'ancienne liste type est remplacée. Vos éléments ajoutés à la main et vos cases cochées sont conservés."))return;
+function fullChk(first){if(!first&&!confirm("Compléter avec la liste complète ?\n\nLes éléments de ma liste qui manquent sont ajoutés : ceux que vous avez supprimés, corrigés ou déplacés réapparaîtront. Vos propres ajouts et vos cases cochées sont conservés."))return;
  const old=db.items.filter(i=>i.t=='c'),gone=old.filter(i=>OLD[i.cat]&&OLD[i.cat].includes(i.name));
  gone.forEach(i=>col&&col.doc(String(i.id)).delete().catch(()=>{}));db.items=db.items.filter(i=>!gone.includes(i));
  const have=new Set(db.items.filter(i=>i.t=='c').map(i=>i.cat+'|'+norm(i.name)));let k=Date.now();const a=[];
@@ -313,7 +338,7 @@ function vSet(){return syncCard()+`<div class=card><b>Kilométrage actuel</b><in
 <div class=card><b>Version de l'application</b><small id=ver>Version ${appV||'…'}</small><button onclick=chk()>Rechercher une mise à jour</button><small>${upMsg}</small></div>`}
 function exp(){db.bk=Date.now();save();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='jeep-sauvegarde-'+today()+'.json';a.click();render()}
 function imp(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.items))throw 0;
- if(confirm('Ajouter les données de cette sauvegarde ?')){d.items.forEach(i=>{db.items=db.items.filter(x=>x.id!=i.id);db.items.push(i);col&&col.doc(String(i.id)).set(i).catch(()=>{})});if(d.km>db.km)setKm(d.km);if(d.veh&&!db.veh)setVeh(d.veh);save();render()}}catch(e){alert('Fichier non valide.')}};r.readAsText(f)}
+ if(confirm('Ajouter les données de cette sauvegarde ?')){d.items.forEach(i=>{db.items=db.items.filter(x=>x.id!=i.id);db.items.push(i);col&&col.doc(String(i.id)).set(i).catch(()=>{})});if(d.km>db.km)setKm(d.km);if(d.veh&&!db.veh)setVeh(d.veh);if(Array.isArray(d.gord)&&d.gord.length&&!db.gord)setGord(d.gord);save();render()}}catch(e){alert('Fichier non valide.')}};r.readAsText(f)}
 
 /* Export Excel : fichier .xlsx fabriqué sur place, sans bibliothèque */
 const colL=i=>String.fromCharCode(65+i);
@@ -393,7 +418,7 @@ firebase.auth().onAuthStateChanged(u=>{user=u;unsub&&unsub();unsub=0;col=null;
  if(u){col=fs.collection('items');
   if(!localStorage.getItem('jeepMig')){db.items.forEach(i=>col.doc(String(i.id)).set(i).catch(()=>{}));if(db.km!=217414)fs.collection('meta').doc('cfg').set({km:db.km},{merge:true}).catch(()=>{});localStorage.setItem('jeepMig','1')}
   unsub=col.onSnapshot(q=>{db.items=q.docs.map(d=>d.data());save();st=q.metadata.hasPendingWrites?"Envoi en attente":"Synchronisé";draw()},e=>{st=e&&e.code=='permission-denied'?'⚠ Accès refusé : vérifiez les règles Firebase (compte non autorisé)':'⚠ Erreur de synchronisation';draw()});
-  fs.collection('meta').doc('cfg').onSnapshot(d=>{if(d.exists){const m=d.data();if(m.km)db.km=m.km;if(m.veh!=null)db.veh=m.veh;save();draw()}},()=>{})}
+  fs.collection('meta').doc('cfg').onSnapshot(d=>{if(d.exists){const m=d.data();if(m.km)db.km=m.km;if(m.veh!=null)db.veh=m.veh;if(Array.isArray(m.gord))db.gord=m.gord;save();draw()}},()=>{})}
  render()})}catch(e){}}
 
 /* ---------- Mises à jour de l'appli ---------- */
